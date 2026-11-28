@@ -35,7 +35,9 @@ pre-commit install
 4. **Open a PR** against `main` with a clear description and link to
    the issue (if any).
 5. **Wait for CI** — all required status checks must pass before
-   merge. A code-owner review is required.
+   merge. Code owners listed in `.github/CODEOWNERS` are requested as
+   reviewers automatically; see [GOVERNANCE.md](GOVERNANCE.md) for how
+   changes are decided.
 
 ## Local Security Gate
 
