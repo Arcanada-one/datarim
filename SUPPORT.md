@@ -4,8 +4,11 @@
 
 - **Questions, bugs and feature ideas:** open an issue in
   [Arcanada-one/datarim](https://github.com/Arcanada-one/datarim/issues).
-  Include the Datarim version (`VERSION`), your agent runtime and the exact
-  command you ran.
+  Include the Datarim version (`VERSION`), your agent runtime and a minimal,
+  sanitized reproduction. A command such as `/dr-auto` takes a free-text task
+  brief, so do not paste private briefs, personal data, credentials or other
+  secrets, or project details you do not want public. Replace them with
+  placeholder text that still shows the problem.
 - **Security vulnerabilities:** do not open a public issue. Use the private
   advisory form described in [SECURITY.md](SECURITY.md).
 - **Contributing a change:** read [CONTRIBUTING.md](CONTRIBUTING.md) and
