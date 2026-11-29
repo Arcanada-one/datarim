@@ -1,0 +1,4 @@
+# Code owners for Datarim. Roles and how owners are appointed: GOVERNANCE.md.
+# Branch protection on main does not currently require a code-owner approval;
+# this file requests the owners' review automatically.
+* @Arcanada-one/security-reviewers
