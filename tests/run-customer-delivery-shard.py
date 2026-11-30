@@ -41,7 +41,7 @@ PLATFORM_SHARD_POLICY = {
         **{shard: ("linux", "macos") for shard in range(14, 16)},
         **{shard: ("macos",) for shard in range(16, 23)},
         **{shard: ("linux", "macos") for shard in range(23, 58)},
-        **{shard: ("linux",) for shard in range(58, 63)},
+        **{shard: ("linux",) for shard in range(58, 73)},
     },
 }
 MACOS_RUNTIME_ISOLATED_TESTS = {

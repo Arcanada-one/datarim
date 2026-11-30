@@ -155,8 +155,8 @@ source, target = map(Path, sys.argv[1:])
 text = source.read_text(encoding="utf-8")
 old_schema = "schema 1 12 ordinal 1 15 linux,macos"
 new_schema = "schema 1 12 ordinal 1 15 macos"
-old_mutation = "mutation 16 62 ordinal 6 - macos"
-new_mutation = "mutation 16 62 ordinal 6 - linux,macos"
+old_mutation = "mutation 16 72 ordinal 6 - macos"
+new_mutation = "mutation 16 72 ordinal 6 - linux,macos"
 if text.count(old_schema) != 1 or text.count(old_mutation) != 1:
     raise SystemExit("platform policy mutation seam missing or ambiguous")
 target.write_text(
@@ -478,11 +478,11 @@ PY
 @test "customer-delivery registry generates the complete Linux and approved macOS matrices" {
     run "$PYTHON" "$RUNNER" --registry "$REGISTRY" --matrix linux
     [ "$status" -eq 0 ] \
-        && "$PYTHON" -c 'import json,sys; rows=json.loads(sys.argv[1]); assert len(rows)==105 and len({(r["suite"],r["shard"]) for r in rows})==105 and [r["shard"] for r in rows if r["suite"]=="functional"]==[f"{i}/38" for i in range(1,39)]' "$output" \
+        && "$PYTHON" -c 'import json,sys; rows=json.loads(sys.argv[1]); assert len(rows)==115 and len({(r["suite"],r["shard"]) for r in rows})==115 and [r["shard"] for r in rows if r["suite"]=="functional"]==[f"{i}/38" for i in range(1,39)]' "$output" \
         || return 1
     run "$PYTHON" "$RUNNER" --registry "$REGISTRY" --matrix macos
     [ "$status" -eq 0 ] \
-        && "$PYTHON" -c 'import json,sys; rows=json.loads(sys.argv[1]); assert len(rows)==94 and {r["suite"] for r in rows}=={"functional","schema","mutation"} and [r["shard"] for r in rows if r["suite"]=="functional"]==[f"{i}/38" for i in range(1,39)] and [r["shard"] for r in rows if r["suite"]=="schema"]==[f"{i}/12" for i in range(1,13)] and [r["shard"] for r in rows if r["suite"]=="mutation"]==[f"{i}/62" for i in range(14,58)]' "$output"
+        && "$PYTHON" -c 'import json,sys; rows=json.loads(sys.argv[1]); assert len(rows)==94 and {r["suite"] for r in rows}=={"functional","schema","mutation"} and [r["shard"] for r in rows if r["suite"]=="functional"]==[f"{i}/38" for i in range(1,39)] and [r["shard"] for r in rows if r["suite"]=="schema"]==[f"{i}/12" for i in range(1,13)] and [r["shard"] for r in rows if r["suite"]=="mutation"]==[f"{i}/72" for i in range(14,58)]' "$output"
 }
 
 @test "customer-delivery matrix-jobs batches logical shards from measured slots" {
@@ -492,15 +492,15 @@ PY
     "$PYTHON" -c '
 import json,sys
 jobs=json.loads(sys.argv[1])
-assert len(jobs)==21, len(jobs)
+assert len(jobs)==23, len(jobs)
 members=[(m["suite"], m["shard"]) for job in jobs for m in job["members"]]
-assert len(members)==105 and len(set(members))==105
+assert len(members)==115 and len(set(members))==115
 assert all("group" in job and "members" in job for job in jobs)
-assert jobs[0]["group"]=="1/21"
-for index, first in ((10, 1), (20, 58)):
-    assert jobs[index]["group"]==f"{index + 1}/21"
+assert jobs[0]["group"]=="1/23"
+for index, first in ((10, 1), (20, 58), (21, 63), (22, 68)):
+    assert jobs[index]["group"]==f"{index + 1}/23"
     assert jobs[index]["members"]==[
-        {"suite": "mutation", "shard": f"{shard}/62"}
+        {"suite": "mutation", "shard": f"{shard}/72"}
         for shard in range(first, first + 5)
     ]
 ' "$output"
@@ -509,16 +509,16 @@ for index, first in ((10, 1), (20, 58)):
 @test "customer-delivery group reports each shard's timing and keeps running after a timeout" {
     local results="$BATS_TEST_TMPDIR/group-results"
     make_bats_child 'if [ "${1:-}" = --count ]; then echo 1; exit 0; fi
-if [[ "$2" == *"every U4"* ]]; then sleep 3; fi
+if [[ "$2" == *"U4 receipt"* ]]; then sleep 3; fi
 printf "1..1\nok 1 fixture\n"'
     run "$PYTHON" "$RUNNER" --registry "$REGISTRY" --bats-bin "$CHILD" \
         --platform linux --result-dir "$results" --timeout-seconds 1 \
-        --group-members '[{"suite":"mutation","shard":"1/62"},{"suite":"mutation","shard":"58/62"}]'
+        --group-members '[{"suite":"mutation","shard":"1/72"},{"suite":"mutation","shard":"58/72"}]'
     [ "$status" -eq 124 ] \
-        && [[ "$output" == *"=== logical shard mutation 1/62 finished: exit=124 elapsed="* ]] \
-        && [[ "$output" == *"=== logical shard mutation 58/62 finished: exit=0 elapsed="* ]] \
-        && [ -f "$results/mutation-1-62.json" ] \
-        && [ -f "$results/mutation-58-62.json" ]
+        && [[ "$output" == *"=== logical shard mutation 1/72 finished: exit=124 elapsed="* ]] \
+        && [[ "$output" == *"=== logical shard mutation 58/72 finished: exit=0 elapsed="* ]] \
+        && [ -f "$results/mutation-1-72.json" ] \
+        && [ -f "$results/mutation-58-72.json" ]
 }
 
 @test "macOS trusted-review registry work stays within a bounded shard" {
@@ -544,7 +544,7 @@ import sys
 rows = [line.split() for line in open(sys.argv[1], encoding="utf-8") if line.startswith("mutation ")]
 portable = [row for row in rows if "macos" in row[-1]]
 assert [(row[1], row[2], row[4]) for row in portable] == [
-    (str(shard), "62", str(shard - 10)) for shard in range(14, 58)
+    (str(shard), "72", str(shard - 10)) for shard in range(14, 58)
 ]
 PY
 }
@@ -554,7 +554,7 @@ PY
     seed_results linux "$results" || return 1
     run "$PYTHON" "$RUNNER" --registry "$REGISTRY" --check-results linux "$results"
     [ "$status" -eq 0 ] \
-        && [[ "$output" == *"customer_delivery_results=complete platform=linux count=105 passed=105 failed=0 timed_out=0"* ]]
+        && [[ "$output" == *"customer_delivery_results=complete platform=linux count=115 passed=115 failed=0 timed_out=0"* ]]
 }
 
 @test "customer-delivery aggregate reports a complete timed-out inventory as failure" {
@@ -568,7 +568,7 @@ path.write_text(json.dumps(item)+"\n")
 PY
     run "$PYTHON" "$RUNNER" --registry "$REGISTRY" --check-results linux "$results"
     [ "$status" -eq 1 ] \
-        && [[ "$output" == *"customer_delivery_results=complete platform=linux count=105 passed=104 failed=0 timed_out=1"* ]]
+        && [[ "$output" == *"customer_delivery_results=complete platform=linux count=115 passed=114 failed=0 timed_out=1"* ]]
 }
 
 @test "customer-delivery aggregate enforces capability skip count when runner class is set" {
@@ -644,10 +644,10 @@ for line in source.read_text(encoding="utf-8").splitlines():
         elif fields[1] == "48":
             assert fields[4] == "38"
             # Keep exact ordinal and security coverage in the negative fixture.
-            fields[3:6] = ["security", "5", "5"]
+            fields[3:6] = ["security", "3", "3"]
         elif fields[1] == "59":
-            assert fields[3:6] == ["security", "5", "7"]
-            fields[4] = "6"
+            assert fields[3:6] == ["security", "3", "4"]
+            fields[4] = "4"
         line = " ".join(fields)
     rows.append(line)
 fixture.write_text("\n".join(rows) + "\n", encoding="utf-8")

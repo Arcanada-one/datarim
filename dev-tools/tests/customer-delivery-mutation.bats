@@ -101,21 +101,9 @@ assert_attributed_mutant_kill() {
         "$marker" "${marker}|${filter}|${expected_lines}"
 }
 
-@test "every U4 production validation branch is killed by its focused regression" {
+run_u4_mutants() {
     local pair edge filter framework mutant expected_lines
-    local -a pairs=(
-        'requirement|receipt source quote digests exactly bind every linked source quote'
-        'selected_knowledge|receipt selected knowledge exactly equals the accepted selection'
-        'implementation_delta|implementation delta task is bound to selected implementation task'
-        'red_green|implementation starts no later than RED evidence'
-        'merged_revision|merged revision must be one of the accepted implementation revisions'
-        'deployed_revision|production deployment SHA and digest must equal the merged accepted revision'
-        'live_evidence|live production identity exactly equals accepted product identity'
-        'customer_disposition|customer disposition must agree with the accepted requirement disposition'
-        'nonblank|authorized disposition reseal cannot make whitespace U4 evidence MET'
-    )
-
-    for pair in "${pairs[@]}"; do
+    for pair in "$@"; do
         edge="${pair%%|*}"
         filter="${pair#*|}"
         expected_lines="$(expected_red_lines "$filter")" || return 1
@@ -153,6 +141,13 @@ PY
             "$status" "$output" || return 1
         printf 'mutant=%s killed_by=%s\n' "$edge" "$filter"
     done
+}
+
+@test "U4 receipt bindings are killed by their focused regressions" {
+    run_u4_mutants \
+        'requirement|receipt source quote digests exactly bind every linked source quote' \
+        'selected_knowledge|receipt selected knowledge exactly equals the accepted selection' \
+        'implementation_delta|implementation delta task is bound to selected implementation task'
 }
 
 @test "every security-critical production branch is killed by its focused regression" {
@@ -2856,4 +2851,18 @@ PY
 @test "repository control identity mutant is independently killed" {
     run_repository_binding_mutants \
         'git_control_identity|transient Git graft and alternates controls invalidate the bound repository'
+}
+
+@test "U4 revision bindings are killed by their focused regressions" {
+    run_u4_mutants \
+        'red_green|implementation starts no later than RED evidence' \
+        'merged_revision|merged revision must be one of the accepted implementation revisions' \
+        'deployed_revision|production deployment SHA and digest must equal the merged accepted revision'
+}
+
+@test "U4 live evidence and disposition are killed by their focused regressions" {
+    run_u4_mutants \
+        'live_evidence|live production identity exactly equals accepted product identity' \
+        'customer_disposition|customer disposition must agree with the accepted requirement disposition' \
+        'nonblank|authorized disposition reseal cannot make whitespace U4 evidence MET'
 }
