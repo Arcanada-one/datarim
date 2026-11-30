@@ -417,6 +417,14 @@ assert_line_guard_refuses() {
         && assert_no_owned_artifacts "$task_id"
 }
 
+assert_line_guard_value() {
+    local field="$1" expected="$2" actual="$3"
+    if [[ "$actual" != "$expected" ]]; then
+        printf 'line guard %s: expected %q, got %q\n' "$field" "$expected" "$actual" >&2
+        return 1
+    fi
+}
+
 assert_line_guard_tool_failure() {
     local fail_pattern="$1" bad_value="$2" label="$3" task_id="$4"
     local actual="$TMPROOT/datarim/tasks/${task_id}-init-task.md"
@@ -430,7 +438,7 @@ assert_line_guard_tool_failure() {
     )
 
     printf 'original init-task bytes\n' > "$actual"
-    real_grep="$(command -v grep)"
+    real_grep="$(type -P grep)"
     cat > "$TMPROOT/fake-bin/grep" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${LINEGUARD_FAIL_PATTERN:-}" == ascii && "${2-}" == '[[:cntrl:]]' ]]; then
@@ -445,16 +453,20 @@ fi
 exec "$LINEGUARD_REAL_GREP" "$@"
 EOF
     chmod 700 "$TMPROOT/fake-bin/grep"
+    # Keep runner startup hooks and locale diagnostics out of the injected failure.
+    local -a invocation=(
+        env -i "PATH=$TMPROOT/fake-bin:$PATH" LC_ALL=C "TMPDIR=$TMPROOT"
+        "LINEGUARD_FAIL_PATTERN=$fail_pattern"
+        "LINEGUARD_GREP_MARKER=$marker" "LINEGUARD_REAL_GREP=$real_grep"
+        "$APPEND" "${args[@]}"
+    )
 
     source_before="$(sha256_file "$APPEND")"
     fixture_before="$(sha256_file "$actual")"
     input_before="$(sha256_file "$TMPROOT/question.txt") $(sha256_file "$TMPROOT/answer.txt")"
     helper_before="$source_before"
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    PATH="$TMPROOT/fake-bin:$PATH" \
-        LINEGUARD_FAIL_PATTERN="$fail_pattern" \
-        LINEGUARD_GREP_MARKER="$marker" LINEGUARD_REAL_GREP="$real_grep" \
-        "$APPEND" "${args[@]}" \
+    "${invocation[@]}" \
         > "$TMPROOT/$label.stdout" 2> "$TMPROOT/$label.stderr" &
     pid=$!
     if wait "$pid"; then status=0; else status=$?; fi
@@ -466,20 +478,28 @@ EOF
     record_invocation "$label" "$pid" "$started" "$ended" "$status" \
         "$helper_before" "$helper_after" "$fixture_before" "$fixture_after" \
         "$input_before" "$input_after" \
-        env "PATH=$TMPROOT/fake-bin:$PATH" "LINEGUARD_FAIL_PATTERN=$fail_pattern" \
-        "LINEGUARD_GREP_MARKER=$marker" "LINEGUARD_REAL_GREP=$real_grep" \
-        "$APPEND" "${args[@]}"
+        "${invocation[@]}"
     diagnostic="$(cat "$TMPROOT/$label.stderr")"
 
-    [ "$status" -eq 1 ] \
-        && [ ! -s "$TMPROOT/$label.stdout" ] \
-        && [ "$diagnostic" = 'ERROR: failed to inspect --summary for control characters' ] \
-        && [ "$(cat "$marker")" = "$fail_pattern" ] \
-        && [ "$(wc -l < "$marker" | tr -d '[:space:]')" -eq 1 ] \
-        && [ "$source_before" = "$source_after" ] \
-        && [ "$fixture_before" = "$fixture_after" ] \
-        && [ "$input_before" = "$input_after" ] \
-        && assert_no_owned_artifacts "$task_id"
+    assert_line_guard_value "exit status" 1 "$status" || return 1
+    assert_line_guard_value "stdout byte count" 0 \
+        "$(wc -c < "$TMPROOT/$label.stdout" | tr -d '[:space:]')" || return 1
+    assert_line_guard_value "stderr" \
+        'ERROR: failed to inspect --summary for control characters' "$diagnostic" || return 1
+    if [[ ! -f "$marker" ]]; then
+        printf 'line guard grep marker: missing for %s\n' "$fail_pattern" >&2
+        return 1
+    fi
+    assert_line_guard_value "grep marker" "$fail_pattern" "$(cat "$marker")" || return 1
+    assert_line_guard_value "grep marker line count" 1 \
+        "$(wc -l < "$marker" | tr -d '[:space:]')" || return 1
+    assert_line_guard_value "source SHA-256" "$source_before" "$source_after" || return 1
+    assert_line_guard_value "fixture SHA-256" "$fixture_before" "$fixture_after" || return 1
+    assert_line_guard_value "input SHA-256" "$input_before" "$input_after" || return 1
+    if ! assert_no_owned_artifacts "$task_id"; then
+        printf 'line guard owned artifacts: lock or temporary append remains for %s\n' "$task_id" >&2
+        return 1
+    fi
 }
 
 @test "line guard execution error: ASCII scan failure returns I/O refusal" {
