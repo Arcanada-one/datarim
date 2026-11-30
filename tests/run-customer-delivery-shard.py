@@ -41,6 +41,7 @@ PLATFORM_SHARD_POLICY = {
         **{shard: ("linux", "macos") for shard in range(14, 16)},
         **{shard: ("macos",) for shard in range(16, 23)},
         **{shard: ("linux", "macos") for shard in range(23, 58)},
+        **{shard: ("linux",) for shard in range(58, 74)},
     },
 }
 MACOS_RUNTIME_ISOLATED_TESTS = {
@@ -878,7 +879,8 @@ def main() -> int:
                 suite = member["suite"]
                 shard_token = member["shard"]
                 result_path = args.result_dir / f"{suite}-{shard_token.replace('/', '-')}.json"
-                print(f"=== logical shard {suite} {shard_token}")
+                print(f"=== logical shard {suite} {shard_token}", flush=True)
+                started = time.monotonic()
                 code = run_logical_shard(
                     rows=rows,
                     inventories=inventories,
@@ -890,6 +892,12 @@ def main() -> int:
                     timeout_seconds=args.timeout_seconds,
                     platform=args.platform,
                     result_file=result_path,
+                )
+                elapsed = time.monotonic() - started
+                print(
+                    f"=== logical shard {suite} {shard_token} finished: "
+                    f"exit={code} elapsed={elapsed:.3f}s",
+                    flush=True,
                 )
                 # Keep running siblings after a partial failure; aggregate decides.
                 if code != 0 and worst == 0:
