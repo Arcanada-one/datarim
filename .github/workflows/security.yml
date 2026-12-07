@@ -169,7 +169,7 @@ jobs:
         run: bash .github/scripts/workflow/security-semgrep-sarif-02-run-semgrep.sh
       - name: Upload Semgrep SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
         with:
           sarif_file: semgrep.sarif
           category: semgrep-python-security-v1
@@ -199,11 +199,11 @@ jobs:
           ref: ${{ env.EXPECTED_HEAD_SHA }}
           persist-credentials: false
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
         with:
           languages: python
       - name: Analyze Python
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
         with:
           category: codeql-python-v1
 
