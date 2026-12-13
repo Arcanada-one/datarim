@@ -400,21 +400,28 @@ BACKUP_NAME = re.compile(r'install-backup-[0-9]+')  # the name install() gives: 
 DEFAULT_KEEP_INSTALL_BACKUPS = 5
 
 
-def prune_install_backups(state, keep=None):
+def prune_install_backups(state, keep=None, current=None):
     """Keep the newest `keep` install backups; delete the older ones.
 
     Runs only after an install published. Touches only real directories directly
     inside `state` named install-backup-<digits>; symlinks and foreign names stay.
-    Housekeeping: a failure never fails the install.
+    Housekeeping: a failure never fails the install. `current`, the backup this
+    run created, is always kept when keep >= 1, whatever its siblings are named.
     """
     keep = DEFAULT_KEEP_INSTALL_BACKUPS if keep is None else max(0, int(keep))
     try:
+        if Path(state).is_symlink() or not Path(state).is_dir():
+            return
         owned = []
         for entry in os.scandir(state):
             if BACKUP_NAME.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False):
                 owned.append((int(entry.name[len(BACKUP_PREFIX):]), entry.name))
         owned.sort(reverse=True)
-        for _, name in owned[keep:]:
+        names = [name for _, name in owned]
+        kept = names[:keep]
+        if keep > 0 and current in names and current not in kept:
+            kept = kept[:keep-1]+[current]
+        for name in [n for n in names if n not in kept]:
             victim = Path(state)/name
             if not victim.is_symlink() and victim.is_dir():
                 shutil.rmtree(victim, ignore_errors=True)
@@ -558,7 +565,7 @@ def install(args):
                 else:
                     atomic_write(path, data)
         raise
-    prune_install_backups(state, getattr(args, 'keep_install_backups', None))
+    prune_install_backups(state, getattr(args, 'keep_install_backups', None), backup.name)
     report = {'installed': str(runtime), 'source_sha': sha, 'clients': clients,
               'backup': str(backup), 'key_file': str(key), 'native_live': 'not_measured'}
     if 'codex' in args.client:

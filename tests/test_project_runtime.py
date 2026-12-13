@@ -1130,6 +1130,30 @@ class InstallationLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             project_install.keep_runtime_backups('many')
 
+    def test_a_crafted_future_mtime_cannot_prune_this_runs_backup(self):
+        project_install.install(self.args)
+        (self.source/'VERSION').write_text('first\n')
+        project_install.install(self.args)  # the third install below is the first to archive into backups
+        folder = self.project/'.datarim-runtime-backups'
+        folder.mkdir(mode=0o700, exist_ok=True)
+        crafted = folder/('f'*32)
+        crafted.mkdir()
+        future = 4_000_000_000
+        os.utime(crafted, (future, future))
+        (self.source/'VERSION').write_text('second\n')
+        project_install.install(Namespace(**{**vars(self.args), 'keep_runtime_backups': 1}))
+        self.assertEqual(len(self.backups()), 1)
+        (kept,) = self.backups()
+        self.assertNotEqual(kept, crafted.name)
+
+    def test_prune_victims_keeps_current_only_when_something_is_kept(self):
+        names = ['c', 'b', 'a']
+        self.assertEqual(project_install.prune_victims(names, 1, 'a'), ['c', 'b'])
+        self.assertEqual(project_install.prune_victims(names, 2, 'a'), ['b'])
+        self.assertEqual(project_install.prune_victims(names, 2, 'c'), ['a'])
+        self.assertEqual(project_install.prune_victims(names, 0, 'a'), ['c', 'b', 'a'])
+        self.assertEqual(project_install.prune_victims(names, 2, None), ['a'])
+
     def test_pruning_leaves_foreign_entries_symlinks_and_other_directories_alone(self):
         project_install.install(self.args)
         (self.source/'VERSION').write_text('second\n')

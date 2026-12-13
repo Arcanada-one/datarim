@@ -185,6 +185,26 @@ class HostInstallTests(unittest.TestCase):
         kept = [p for p in state.iterdir() if installer.BACKUP_NAME.fullmatch(p.name) and not p.is_symlink()]
         self.assertEqual(len(kept), 1)
 
+    def test_a_crafted_high_number_cannot_prune_this_runs_backup(self):
+        state = self.home/'.local/state/jev'
+        state.mkdir(parents=True)
+        crafted = 'install-backup-'+'9'*30  # sorts above any time_ns stamp
+        (state/crafted).mkdir()
+        self.args.keep_install_backups = 1
+        self.install()
+        kept = [p.name for p in state.iterdir() if installer.BACKUP_NAME.fullmatch(p.name)]
+        self.assertEqual(len(kept), 1)
+        self.assertNotEqual(kept[0], crafted)
+        self.assertTrue((state/kept[0]/'files.json').is_file())
+
+    def test_pruning_skips_a_state_directory_that_is_a_symlink(self):
+        real = self.home/'real-state'; real.mkdir()
+        for stamp in range(100, 108):
+            (real/f'install-backup-{stamp}').mkdir()
+        link = self.home/'linked-state'; link.symlink_to(real, target_is_directory=True)
+        installer.prune_install_backups(link, 1)
+        self.assertEqual(len(list(real.iterdir())), 8)
+
     def test_update_preserves_omitted_allowlist_and_project_launcher_uses_host(self):
         self.install()
         self.args.datarim_project = None

@@ -403,13 +403,16 @@ def keep_runtime_backups(value=None):
     return keep
 
 
-def prune_runtime_backups(root, keep=None):
+def prune_runtime_backups(root, keep=None, current=None):
     """Delete all but the newest `keep` archived runtimes after a committed update.
 
     Deletes only what this installer created: a real directory (never a symlink)
     named by 32 lowercase hex characters, directly inside `.datarim-runtime-backups`.
     Anything else there, and everything outside it, is left alone. Pruning is
     housekeeping: a failure never fails the update.
+
+    `current` names the backup this run created. When keep >= 1 it is always kept,
+    so a sibling with a crafted future mtime cannot push it out of the kept set.
     """
     try:
         keep = keep_runtime_backups(keep)
@@ -428,7 +431,7 @@ def prune_runtime_backups(root, keep=None):
                 owned.append((info.st_mtime_ns, entry.name))
         owned.sort(reverse=True)
         removed = []
-        for _, name in owned[keep:]:
+        for name in prune_victims([name for _, name in owned], keep, current):
             victim = directory/name
             try:
                 if victim.is_symlink() or not victim.is_dir():
@@ -440,6 +443,18 @@ def prune_runtime_backups(root, keep=None):
         return removed
     except OSError:
         return []
+
+
+def prune_victims(names, keep, current=None):
+    """Names to delete from `names` (newest first) so that `keep` remain.
+
+    The run's own backup `current` stays whenever anything is kept: it takes the
+    last kept slot if ordering alone would have dropped it.
+    """
+    kept = names[:keep]
+    if keep > 0 and current in names and current not in kept:
+        kept = kept[:keep-1]+[current]
+    return [name for name in names if name not in kept]
 
 
 def prune_empty_parents(root, target):
@@ -1316,7 +1331,8 @@ def _install(args):
             print(json.dumps({'overlay_upstream_base_changed': overlay_drift}), file=sys.stderr)
         print(report_block(root, args.host_jev, args.with_jev, mode, clients), file=sys.stderr)
         # Only after the update is committed: a failed update keeps every backup.
-        prune_runtime_backups(root, getattr(args, 'keep_runtime_backups', None))
+        prune_runtime_backups(root, getattr(args, 'keep_runtime_backups', None),
+                              archived_previous.name if archived_previous is not None else None)
     except Exception:
         recovery = []
         try:
