@@ -161,6 +161,30 @@ class HostInstallTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), before)
         self.assertFalse((self.home/'.config/jev/config.json').exists())
 
+    def test_install_backups_are_bounded_and_only_ours_are_deleted(self):
+        state = self.home/'.local/state/jev'
+        state.mkdir(parents=True)
+        (state/'ledger.jsonl').write_text('foreign\n')
+        (state/'install-backup-notes').mkdir()
+        outside = self.home/'elsewhere'; outside.mkdir()
+        (state/'install-backup-1').symlink_to(outside, target_is_directory=True)
+        for stamp in range(100, 108):
+            (state/f'install-backup-{stamp}').mkdir()
+        self.install()
+        names = sorted(p.name for p in state.iterdir())
+        kept = [n for n in names if installer.BACKUP_NAME.fullmatch(n) and not (state/n).is_symlink()]
+        self.assertEqual(len(kept), installer.DEFAULT_KEEP_INSTALL_BACKUPS)
+        self.assertIn('install-backup-107', kept)
+        self.assertNotIn('install-backup-100', kept)
+        self.assertEqual((state/'ledger.jsonl').read_text(), 'foreign\n')
+        self.assertTrue((state/'install-backup-notes').is_dir())
+        self.assertTrue((state/'install-backup-1').is_symlink())
+        self.assertTrue(outside.is_dir())
+        self.args.keep_install_backups = 1
+        self.install()
+        kept = [p for p in state.iterdir() if installer.BACKUP_NAME.fullmatch(p.name) and not p.is_symlink()]
+        self.assertEqual(len(kept), 1)
+
     def test_update_preserves_omitted_allowlist_and_project_launcher_uses_host(self):
         self.install()
         self.args.datarim_project = None

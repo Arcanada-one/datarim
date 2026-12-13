@@ -395,6 +395,33 @@ def atomic_write(path, data):
         Path(temporary).unlink(missing_ok=True)
 
 
+BACKUP_PREFIX = 'install-backup-'
+BACKUP_NAME = re.compile(r'install-backup-[0-9]+')  # the name install() gives: a time_ns stamp
+DEFAULT_KEEP_INSTALL_BACKUPS = 5
+
+
+def prune_install_backups(state, keep=None):
+    """Keep the newest `keep` install backups; delete the older ones.
+
+    Runs only after an install published. Touches only real directories directly
+    inside `state` named install-backup-<digits>; symlinks and foreign names stay.
+    Housekeeping: a failure never fails the install.
+    """
+    keep = DEFAULT_KEEP_INSTALL_BACKUPS if keep is None else max(0, int(keep))
+    try:
+        owned = []
+        for entry in os.scandir(state):
+            if BACKUP_NAME.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False):
+                owned.append((int(entry.name[len(BACKUP_PREFIX):]), entry.name))
+        owned.sort(reverse=True)
+        for _, name in owned[keep:]:
+            victim = Path(state)/name
+            if not victim.is_symlink() and victim.is_dir():
+                shutil.rmtree(victim, ignore_errors=True)
+    except OSError:
+        pass
+
+
 def install(args):
     home = Path(args.home).resolve(strict=True)
     source = SOURCE
@@ -475,7 +502,7 @@ def install(args):
         return
     original = {path: path.read_bytes() if path.exists() else None for path in files}
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    backup = state/('install-backup-'+str(time.time_ns()))
+    backup = state/(BACKUP_PREFIX+str(time.time_ns()))
     backup.mkdir(mode=0o700)
     atomic_write(backup/'files.json', json.dumps({str(p): v.decode() if v is not None else None
                                                 for p,v in original.items()}).encode())
@@ -531,6 +558,7 @@ def install(args):
                 else:
                     atomic_write(path, data)
         raise
+    prune_install_backups(state, getattr(args, 'keep_install_backups', None))
     report = {'installed': str(runtime), 'source_sha': sha, 'clients': clients,
               'backup': str(backup), 'key_file': str(key), 'native_live': 'not_measured'}
     if 'codex' in args.client:
@@ -563,8 +591,13 @@ def main():
     catalogs.add_argument('--catalog-root', action='append', help='Authorize independent catalog ID=ABSOLUTE_PATH (repeatable)')
     catalogs.add_argument('--clear-catalog-roots', action='store_true', help='Disable independent catalogs without changing framework policy')
     parser.add_argument('--replace-legacy-root', action='append', default=[])
+    parser.add_argument('--keep-install-backups', type=int, default=DEFAULT_KEEP_INSTALL_BACKUPS, metavar='N',
+                        help='Keep the newest N install-backup-* directories in ~/.local/state/jev after a '
+                             f'successful install (default {DEFAULT_KEEP_INSTALL_BACKUPS}); older ones are deleted')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
+    if args.keep_install_backups < 0:
+        parser.error('--keep-install-backups must not be negative')
     args.client = sorted({CLIENT_ALIASES.get(c, c) for c in args.client})
     try:
         install(args)

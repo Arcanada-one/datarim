@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shlex
 import shutil
@@ -380,6 +381,65 @@ def safe_path(root, relative):
         if parent.is_symlink():
             raise ValueError(f'Refusing symlink parent: {relative}')
     return target
+
+
+BACKUP_DIR = '.datarim-runtime-backups'
+BACKUP_NAME = re.compile(r'[0-9a-f]{32}')  # uuid.uuid4().hex, the name this installer gives
+DEFAULT_KEEP_RUNTIME_BACKUPS = 5
+KEEP_BACKUPS_ENV = 'DATARIM_KEEP_RUNTIME_BACKUPS'
+
+
+def keep_runtime_backups(value=None):
+    """How many archived runtimes to keep: the argument, else the environment, else 5."""
+    raw = value if value is not None else os.environ.get(KEEP_BACKUPS_ENV)
+    if raw in (None, ''):
+        return DEFAULT_KEEP_RUNTIME_BACKUPS
+    try:
+        keep = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f'Runtime backup retention must be a whole number, got {raw!r}') from None
+    if keep < 0:
+        raise ValueError('Runtime backup retention must not be negative')
+    return keep
+
+
+def prune_runtime_backups(root, keep=None):
+    """Delete all but the newest `keep` archived runtimes after a committed update.
+
+    Deletes only what this installer created: a real directory (never a symlink)
+    named by 32 lowercase hex characters, directly inside `.datarim-runtime-backups`.
+    Anything else there, and everything outside it, is left alone. Pruning is
+    housekeeping: a failure never fails the update.
+    """
+    try:
+        keep = keep_runtime_backups(keep)
+    except ValueError:
+        keep = DEFAULT_KEEP_RUNTIME_BACKUPS  # a bad environment value must not fail a finished update
+    directory = Path(root)/BACKUP_DIR
+    try:
+        if directory.is_symlink() or not directory.is_dir():
+            return []
+        owned = []
+        for entry in os.scandir(directory):
+            if not BACKUP_NAME.fullmatch(entry.name):
+                continue
+            info = entry.stat(follow_symlinks=False)
+            if stat.S_ISDIR(info.st_mode):
+                owned.append((info.st_mtime_ns, entry.name))
+        owned.sort(reverse=True)
+        removed = []
+        for _, name in owned[keep:]:
+            victim = directory/name
+            try:
+                if victim.is_symlink() or not victim.is_dir():
+                    continue
+                shutil.rmtree(victim)
+                removed.append(name)
+            except OSError:
+                continue
+        return removed
+    except OSError:
+        return []
 
 
 def prune_empty_parents(root, target):
@@ -1045,8 +1105,12 @@ def _install(args):
             continue  # holds nothing but Jev's entries, whatever its digest
         if target.exists() and digest(target.read_bytes()) != previous['files'][name]:
             raise ValueError(f'Locally modified retired discovery file: {name}')
-    key = safe_path(root, 'config/credentials/jev/api-key')
-    if key.exists() and (not key.is_file() or key.stat().st_mode & 0o077):
+    # Only project-scoped Jev owns a key under the project. With host Jev or no
+    # Jev the project's config/ is never touched, so a symlinked config/ is no
+    # obstacle; with project Jev it is still refused by safe_path.
+    project_jev = bool(args.with_jev) and not args.host_jev
+    key = safe_path(root, 'config/credentials/jev/api-key') if project_jev else None
+    if key is not None and key.exists() and (not key.is_file() or key.stat().st_mode & 0o077):
         raise ValueError('Existing Jev key is not private (expected mode 0600)')
     if args.dry_run:
         print(json.dumps({'project': str(root), 'files': sorted(files), 'runtime': str(runtime),
@@ -1160,6 +1224,7 @@ def _install(args):
         if archived_previous is not None:
             archived_previous.parent.mkdir(mode=0o700, exist_ok=True)
             old_runtime.rename(archived_previous)
+            os.utime(archived_previous)  # archive time orders the retention, not build time
         if runtime.exists():
             runtime.rename(old_runtime)
             moved_current = True
@@ -1185,7 +1250,7 @@ def _install(args):
         if link_action == 'remove' and is_our_claude_link(root):
             link.unlink()
             link_changed = 'removed'
-        if args.with_jev:
+        if key is not None:
             key.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             key.parent.chmod(0o700)
             fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600) if not key.exists() else None
@@ -1250,6 +1315,8 @@ def _install(args):
         if overlay_drift:
             print(json.dumps({'overlay_upstream_base_changed': overlay_drift}), file=sys.stderr)
         print(report_block(root, args.host_jev, args.with_jev, mode, clients), file=sys.stderr)
+        # Only after the update is committed: a failed update keeps every backup.
+        prune_runtime_backups(root, getattr(args, 'keep_runtime_backups', None))
     except Exception:
         recovery = []
         try:
@@ -1385,6 +1452,10 @@ def main():
     parser.add_argument('--answers', metavar='TOKEN', default=None,
                         help='The answers token a refused fresh install printed; proves the questions were '
                              'shown to the user')
+    parser.add_argument('--keep-runtime-backups', type=int, default=None, metavar='N',
+                        help='Keep the newest N archived runtimes in .datarim-runtime-backups after a '
+                             f'successful update (default {DEFAULT_KEEP_RUNTIME_BACKUPS}; environment '
+                             f'{KEEP_BACKUPS_ENV}); older ones are deleted')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--uninstall', action='store_true')
     parser.add_argument('--context', action='append', default=None,
@@ -1392,6 +1463,10 @@ def main():
                              'list; omitted, the recorded list is kept')
     parser.add_argument('--no-context', action='store_true', help='Withdraw every approved nested repository')
     args = parser.parse_args()
+    try:
+        keep_runtime_backups(args.keep_runtime_backups)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.host_jev and args.with_jev is False:
         parser.error('--host-jev requires --with-jev')
     if args.no_context and args.context:

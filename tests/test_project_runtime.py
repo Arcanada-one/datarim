@@ -1047,6 +1047,124 @@ class InstallationLifecycleTests(unittest.TestCase):
                 project_install.install(self.args)
         self.assertFalse((self.project/'.datarim-runtime').exists())
 
+    # -- the project key belongs only to project-scoped Jev ---------------------
+
+    def symlinked_config(self):
+        """config/ is a symlink to a directory outside the project, as in a repository
+        that keeps its configuration elsewhere. Returns that directory and a snapshot."""
+        outside = Path(self.tmp.name).resolve()/'shared-config'
+        (outside/'credentials').mkdir(parents=True)
+        (outside/'settings.txt').write_text('keep\n')
+        (self.project/'config').symlink_to(outside, target_is_directory=True)
+        return outside
+
+    @staticmethod
+    def tree_state(directory):
+        return {str(p.relative_to(directory)): (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                for p in sorted(directory.rglob('*'))}
+
+    def host_jev_runtime(self):
+        import jev_hook
+        host = Path(self.tmp.name).resolve()/'host-jev'
+        host.mkdir(exist_ok=True)
+        (host/'host-installation.json').write_text(json.dumps({'state_dir': str(host/'state')}))
+        patcher = patch.object(jev_hook, 'host_runtime', return_value=host)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_host_jev_and_no_jev_never_touch_a_symlinked_config(self):
+        self.host_jev_runtime()
+        outside = self.symlinked_config()
+        before = self.tree_state(outside)
+        for changes in ({'with_jev': True, 'host_jev': True}, {'with_jev': False, 'host_jev': False}):
+            with self.subTest(**changes):
+                project_install.install(self.with_args(**changes))        # fresh or switched install
+                (self.source/'VERSION').write_text(f'update {changes}\n')
+                project_install.install(self.with_args(**changes))        # update
+                self.assertEqual(self.tree_state(outside), before)
+                self.assertFalse((outside/'credentials/jev').exists())
+        self.assertTrue((self.project/'config').is_symlink())
+
+    def test_project_jev_with_a_symlinked_config_still_fails_closed(self):
+        outside = self.symlinked_config()
+        before = self.tree_state(outside)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            project_install.install(self.with_args(with_jev=True))
+        self.assertFalse((self.project/'.datarim-runtime').exists())
+        self.assertEqual(self.tree_state(outside), before)
+
+    def test_project_jev_creates_its_private_key_and_host_jev_does_not(self):
+        project_install.install(self.with_args(with_jev=True))
+        key = self.project/'config/credentials/jev/api-key'
+        self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+
+    # -- bounded runtime backups --------------------------------------------------
+
+    def update_times(self, count):
+        project_install.install(self.args)
+        for number in range(count):
+            (self.source/'VERSION').write_text(f'release {number}\n')
+            project_install.install(self.args)
+
+    def backups(self):
+        return {p.name for p in (self.project/'.datarim-runtime-backups').iterdir()}
+
+    def test_repeated_updates_prune_backups_to_the_retention_count(self):
+        self.update_times(12)
+        folder = self.project/'.datarim-runtime-backups'
+        self.assertEqual(len(self.backups()), project_install.DEFAULT_KEEP_RUNTIME_BACKUPS)
+        self.assertEqual((self.project/'.datarim-runtime/VERSION').read_text(), 'release 11\n')
+        self.assertEqual((self.project/'.datarim-runtime-previous/VERSION').read_text(), 'release 10\n')
+        # The newest archive is the runtime that was previous before the last update.
+        newest = max(folder.iterdir(), key=lambda p: p.stat().st_mtime_ns)
+        self.assertEqual((newest/'VERSION').read_text(), 'release 9\n')
+
+    def test_the_retention_count_is_configurable(self):
+        self.update_times(6)
+        (self.source/'VERSION').write_text('one more\n')  # an unchanged install is a no-op and prunes nothing
+        project_install.install(Namespace(**{**vars(self.args), 'keep_runtime_backups': 2}))
+        self.assertEqual(len(self.backups()), 2)
+        with patch.dict(os.environ, {project_install.KEEP_BACKUPS_ENV: '1'}):
+            project_install.prune_runtime_backups(self.project)
+        self.assertEqual(len(self.backups()), 1)
+        with self.assertRaises(ValueError):
+            project_install.keep_runtime_backups('many')
+
+    def test_pruning_leaves_foreign_entries_symlinks_and_other_directories_alone(self):
+        project_install.install(self.args)
+        (self.source/'VERSION').write_text('second\n')
+        project_install.install(self.args)
+        (self.source/'VERSION').write_text('third\n')
+        project_install.install(self.args)
+        folder = self.project/'.datarim-runtime-backups'
+        elsewhere = Path(self.tmp.name).resolve()/'elsewhere'
+        elsewhere.mkdir()
+        (elsewhere/'precious').write_text('mine\n')
+        (folder/'notes.txt').write_text('foreign\n')
+        (folder/'my-own-backup').mkdir()
+        (folder/('0'*32)).symlink_to(elsewhere, target_is_directory=True)  # owned-looking name, but a link
+        (folder/('f'*32)).write_text('a file, not a directory\n')
+        self.update_times(8)
+        self.assertEqual((folder/'notes.txt').read_text(), 'foreign\n')
+        self.assertTrue((folder/'my-own-backup').is_dir())
+        self.assertTrue((folder/('0'*32)).is_symlink())
+        self.assertEqual((elsewhere/'precious').read_text(), 'mine\n')
+        self.assertTrue((folder/('f'*32)).is_file())
+        owned = [p for p in folder.iterdir() if project_install.BACKUP_NAME.fullmatch(p.name)
+                 and p.is_dir() and not p.is_symlink()]
+        self.assertEqual(len(owned), project_install.DEFAULT_KEEP_RUNTIME_BACKUPS)
+        self.assertTrue((self.project/'.datarim-runtime/installation.json').is_file())
+
+    def test_a_failed_update_prunes_nothing(self):
+        self.update_times(8)
+        before = self.backups()
+        state = self.project/'.datarim-runtime/state'; state.mkdir()
+        (state/'bad').symlink_to(self.source)
+        (self.source/'VERSION').write_text('broken\n')
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            project_install.install(self.args)
+        self.assertEqual(self.backups(), before)
+
 
 class AnswersTokenTests(unittest.TestCase):
     """A non-interactive fresh install needs the token its own refusal printed.
