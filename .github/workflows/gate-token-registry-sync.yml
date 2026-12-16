@@ -28,7 +28,7 @@ jobs:
   registry-sync-check:
     name: gate-token-registry-sync (advisory)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

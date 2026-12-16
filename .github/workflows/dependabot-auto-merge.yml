@@ -26,7 +26,7 @@ concurrency:
 jobs:
   auto-merge:
     name: enable-auto-merge
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     if: >-
       github.event.sender.id == 49699333 &&
       github.event.pull_request.user.id == 49699333 &&

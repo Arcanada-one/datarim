@@ -31,7 +31,7 @@ jobs:
   shellcheck:
     name: shellcheck
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -53,7 +53,7 @@ jobs:
   shellcheck-extracted:
     name: shellcheck-extracted
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     # Informational during the TUNE-0045 baseline window: many shipped skills
     # contain illustrative bash snippets with `<PLACEHOLDER>` syntax that fails
     # shellcheck. Promotion to required pending TUNE-0048 (tag illustrative
@@ -83,7 +83,7 @@ jobs:
   bandit:
     name: bandit
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -110,7 +110,7 @@ jobs:
   bandit-extracted:
     name: bandit-extracted
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     # Informational during the TUNE-0045 baseline window — same rationale as
     # shellcheck-extracted (illustrative blocks need explicit opt-out tagging).
     continue-on-error: true
@@ -140,7 +140,7 @@ jobs:
   semgrep-sarif:
     name: semgrep-sarif
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     permissions:
       contents: read
       security-events: write
@@ -178,7 +178,7 @@ jobs:
   codeql-python:
     name: codeql-python
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     permissions:
       contents: read
       security-events: write
@@ -211,7 +211,7 @@ jobs:
   gitleaks:
     name: gitleaks
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -245,7 +245,7 @@ jobs:
   trufflehog:
     name: trufflehog
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -271,7 +271,7 @@ jobs:
   actionlint:
     name: actionlint
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -299,7 +299,7 @@ jobs:
   zizmor:
     name: zizmor
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -327,7 +327,7 @@ jobs:
   osv-scanner:
     name: osv-scanner
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -351,7 +351,7 @@ jobs:
   regression-bats:
     name: regression-bats
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -374,7 +374,7 @@ jobs:
   markdown-policy:
     name: markdown-policy
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -394,7 +394,7 @@ jobs:
   doc-refs:
     name: doc-refs
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -419,7 +419,7 @@ jobs:
   task-id-gate:
     name: task-id-gate
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |

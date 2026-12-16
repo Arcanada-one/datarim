@@ -1,8 +1,7 @@
 name: scorecard
 
-# OpenSSF Scorecard: weekly score + on-demand runs publish to the
-# OpenSSF dashboard. Push runs still upload SARIF, but skip dashboard
-# publishing so external Fulcio/OIDC publish outages do not block releases.
+# OpenSSF Scorecard: runs the pinned static CLI binary (zero Docker) on the
+# public CI pool and uploads the JSON scorecard report as a workflow artifact.
 
 on:
   # branch_protection_rule omitted: the bounded workflow-config verifier marks
@@ -23,13 +22,8 @@ concurrency:
 jobs:
   analysis:
     name: openssf-scorecard
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     permissions:
-      # Required for publish_results to OpenSSF dashboard.
-      id-token: write
-      # Required to upload SARIF to code-scanning.
-      security-events: write
-      # Read-only repo access.
       contents: read
       actions: read
     steps:
@@ -39,20 +33,13 @@ jobs:
           persist-credentials: false
 
       - name: Run analysis
-        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
-        with:
-          results_file: results.sarif
-          results_format: sarif
-          publish_results: ${{ github.event_name != 'push' }}
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/workflow/scorecard-run.sh
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scorecard-results
-          path: results.sarif
+          path: results.json
           retention-days: 5
-
-      - name: Upload SARIF to code-scanning
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          sarif_file: results.sarif

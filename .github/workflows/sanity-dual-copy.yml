@@ -23,7 +23,7 @@ jobs:
   diff:
     name: diff-mirrored-scopes
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |

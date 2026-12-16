@@ -35,7 +35,7 @@ concurrency:
 jobs:
   scan:
     name: scan accepted-risk registers
-    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
+    runs-on: [self-hosted, linux, X64, public-ci-host]
     env:
       OPS_BOT_ENDPOINT: 'https://ops.example.invalid/events'
       OPS_BOT_API_KEY: ${{ secrets.OPS_BOT_API_KEY }}
