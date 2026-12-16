@@ -33,7 +33,7 @@ jobs:
   bats-self-tests:
     name: bats self-tests (blocking)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,7 +75,7 @@ jobs:
   linter-run:
     name: doc-fanout-lint (errors blocking, cross-root advisory)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     # NOTE: this job previously carried BOTH `continue-on-error: true` AND a
     # trailing `|| echo "::warning::"`. Either alone neutralises the gate; both
     # together made it impossible for doc-fanout-lint to fail CI under any
@@ -121,7 +121,7 @@ jobs:
     # contradicted its header. Own blocking job, mirroring the sibling
     # `dr-auto-cross-runtime` job. Regression:
     # tests/check-dr-auto-reassert-wiring.bats (workflow-wiring test).
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,7 +153,7 @@ jobs:
     # deterministic pure-bash assertions over committed files, with no corpus
     # heuristics. Complements the reassert-wiring lint above, which checks the
     # command spec's prose for a mandatory cue.
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

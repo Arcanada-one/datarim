@@ -46,7 +46,7 @@ jobs:
   jev-and-project-runtime:
     name: Jev and project runtime contracts
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |
@@ -90,7 +90,7 @@ jobs:
   registry:
     name: exclusion registry + inventory
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     outputs:
       linux_matrix: ${{ steps.customer_delivery_matrix.outputs.linux }}
     steps:
@@ -128,7 +128,7 @@ jobs:
     name: shard ${{ matrix.shard }}/8
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: registry
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     strategy:
       # Never cancel siblings: one red shard must not hide failures in the
       # other seven. The point of this job is a complete picture.
@@ -170,7 +170,7 @@ jobs:
     name: customer delivery group ${{ matrix.group }} (Linux)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: registry
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     strategy:
       fail-fast: false
       matrix:
@@ -221,7 +221,7 @@ jobs:
     name: customer delivery Linux result inventory
     if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     needs: [registry, customer-delivery-linux]
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     steps:
       - name: Repair self-hosted workspace ownership
         run: |

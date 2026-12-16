@@ -49,7 +49,7 @@ jobs:
   node-test:
     name: node --test (linux)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, X64, ci-general]
+    runs-on: [self-hosted, linux, X64, arcana-ci-general-host]
     timeout-minutes: 10
     steps:
       - name: Repair self-hosted workspace ownership
