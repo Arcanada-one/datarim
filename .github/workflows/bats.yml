@@ -37,6 +37,9 @@ permissions:
 
 env:
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  # Unprivileged self-hosted CI runners have /usr/sbin/nologin in /etc/passwd;
+  # setting SHELL=/bin/bash lets tmux new-session spawn a live shell in suites.
+  SHELL: /bin/bash
 
 concurrency:
   group: bats-${{ github.ref }}
