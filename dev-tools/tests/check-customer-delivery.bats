@@ -887,6 +887,24 @@ open(path, "w", encoding="utf-8").write(source.replace(anchor, instrumented, 1))
 PY
 }
 
+pid_is_terminated() {
+    local target_pid="$1" state
+    if ! kill -0 "$target_pid" 2>/dev/null; then
+        return 0
+    fi
+    # On Linux/POSIX, kill -0 succeeds on an already-terminated zombie (Z/X)
+    # whose orphaned parent (PID 1 / systemd) has not yet called waitpid() —
+    # e.g. while PID 1 is mid-daemon-reload during a background snap refresh.
+    # A zombie has no running threads or open FDs and cannot hold pipes; only
+    # a live process (non-Z/X) indicates a surviving descendant. Fail closed
+    # if ps itself fails while the process is still alive.
+    if state="$(ps -o stat= -p "$target_pid" 2>/dev/null)"; then
+        state="${state//[[:space:]]/}"
+        [[ "$state" == Z* || "$state" == X* ]] && return 0
+    fi
+    ! kill -0 "$target_pid" 2>/dev/null
+}
+
 assert_completed_parent_descendant_cleanup() {
     local callsite="$1"
     local shim="${BATS_TEST_TMPDIR}/completed-parent-${callsite}"
@@ -942,7 +960,7 @@ PY
             "$callsite" "$status" "$output"; return 1; }
     child_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$child_pid" 2>/dev/null; then
+        if pid_is_terminated "$child_pid"; then
             printf 'completed_parent_descendant=%s pid=%s reaped=1\n' \
                 "$callsite" "$child_pid"
             return 0
@@ -1585,7 +1603,7 @@ assert_post_popen_signal_cleanup() {
             "$callsite" "$marker_hex" "$status" "$output"; return 1; }
     child_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$child_pid" 2>/dev/null; then
+        if pid_is_terminated "$child_pid"; then
             printf 'post_popen_signal=%s rc=2 finding=validation_resource_limit:deadline pid=%s reaped=1 elapsed=%s marker_hex=%s\n' \
                 "$callsite" "$child_pid" "$elapsed" "$marker_hex"
             return 0
@@ -1620,7 +1638,7 @@ assert_inherited_alarm_mask_cleanup() {
             "$callsite" "$elapsed"; return 1; }
     child_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$child_pid" 2>/dev/null; then
+        if pid_is_terminated "$child_pid"; then
             printf 'inherited_alarm_mask=%s rc=2 finding=validation_resource_limit:deadline pid=%s reaped=1 elapsed=%s\n' \
                 "$callsite" "$child_pid" "$elapsed"
             return 0
@@ -1701,7 +1719,7 @@ PY
         || { printf 'inherited_alarm_timer_elapsed_invalid=%s\n' "$elapsed"; return 1; }
     child_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$child_pid" 2>/dev/null; then
+        if pid_is_terminated "$child_pid"; then
             descendant_reaped=1
             break
         fi
@@ -1764,7 +1782,7 @@ PY
             "$status" "$output" "$baseline_status" "$baseline_output"; return 1; }
     child_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$child_pid" 2>/dev/null; then
+        if pid_is_terminated "$child_pid"; then
             printf 'masked_popen_deadline=detected_post_unmask rc=2 pid=%s reaped=1\n' "$child_pid"
             return 0
         fi
@@ -4439,7 +4457,7 @@ PY
         || { printf 'stubborn_crypto_output=%s elapsed=%s\n' "$output" "$elapsed"; return 1; }
     descendant_pid="$(<"$pid_file")"
     for attempt in {1..10}; do
-        if ! kill -0 "$descendant_pid" 2>/dev/null; then
+        if pid_is_terminated "$descendant_pid"; then
             descendant_reaped=1
             break
         fi
