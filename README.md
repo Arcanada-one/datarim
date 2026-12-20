@@ -358,8 +358,8 @@ loaded only when you run a command, and nothing it writes appears in
 
 ## Operating Model
 
-This repository is the framework source. Changes are reviewed and merged here;
-projects receive a pinned copy under `.datarim-runtime/`. No runtime is installed
+This repository is the framework source. Changes land here after passing required
+automated checks; projects receive a pinned copy under `.datarim-runtime/`. No runtime is installed
 in user home directories, and no shell startup file is modified. Task knowledge
 belongs to the consumer project, never to this source repository.
 
@@ -824,8 +824,8 @@ handles everything else.
 
 ## Self-Evolution
 
-Datarim improves itself over time. This is not automatic — it requires human approval
-at every step.
+Datarim improves itself over time through a gated proposal workflow — nothing
+changes automatically without passing the project's configured approval gate.
 
 ### How it works
 
@@ -844,8 +844,9 @@ at every step.
    the framework grounded in real usage; see [`skills/evolution/SKILL.md`](skills/evolution/SKILL.md)
    for the Class A / Class B gate detail.
 
-3. **Approve** — Every proposal is presented to the human operator. Nothing changes
-   without explicit approval. The human can accept, reject, or modify any proposal.
+3. **Approve** — Every proposal goes through the project's configured approval gate
+   (explicit human sign-off or policy-defined automated checks). Nothing changes
+   without passing that gate, and operators can accept, reject, or modify any proposal.
 
 4. **Log** — Accepted changes are logged in `evolution-log.md` with timestamps,
    rationale, and the task that triggered the change. This creates an audit trail
@@ -868,7 +869,7 @@ at every step.
 
 - The Five Laws (non-harm, human priority, constrained self-preservation, control
   and termination, transparency and enforcement) are immutable.
-- The requirement for human approval of changes is permanent.
+- Explicit change gates (human sign-off or policy-defined automated checks) are mandatory.
 - The audit trail requirement is permanent.
 
 ### Evolution + Optimization
@@ -985,13 +986,16 @@ the backlog to organize tasks and the pipeline to process them one by one. The
 complexity routing ensures that a quick correction does not require a full PRD, while
 a major initiative gets the rigor it deserves.
 
-### Human in the Loop
+### Explicit Change Gates
 
-AI agents propose. Humans decide. This is not a limitation — it is a design
-principle. Agents can analyze, recommend, and implement, but irreversible decisions
-require human approval. Framework evolution requires human approval. Deployment
-requires human approval. The framework is explicit about where the human gate is
-and why it exists.
+AI agents propose; configured gates decide. This is not a limitation — it is a design
+principle. In consumer projects, teams configure where human sign-off applies — typically
+around irreversible decisions, security boundaries, and production releases — and the
+framework makes every gate explicit and auditable.
+
+In Datarim's own framework repository, routine changes and documentation updates land
+directly through required automated checks without a mandatory manual gate, while the
+Five Laws and audit trail remain enforced.
 
 ---
 
@@ -1022,6 +1026,9 @@ Contributions are welcome. To contribute:
 3. Make your changes following the existing file patterns
 4. Test by installing locally and running through a task pipeline
 5. Submit a pull request with a clear description of what changed and why
+
+Routine changes in this repository are validated and merged through required automated
+checks without waiting on a manual gate.
 
 ### Guidelines
 

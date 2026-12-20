@@ -350,7 +350,7 @@ Datarim improves itself through `/dr-archive` Step 0.5 (the `reflecting` skill):
 
 1. After each task, the agent analyzes what worked and what didn't
 2. Proposes updates to skills, agents, or this AGENTS.md
-3. **Human approval required** — no automatic modifications
+3. **Human approval required in your project** — no automatic modifications
 4. Changes logged in `datarim/history/evolution-log.md`
 
 ### Validation Discipline
