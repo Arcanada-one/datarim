@@ -143,7 +143,7 @@ jobs:
       # shim trick below works on a host that ships neither.
       - name: Setup Node toolchain (typescript_pnpm profile only)
         if: inputs.stack == 'typescript_pnpm'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Node 24, not 20. Corepack resolves the current pnpm (11.x), which
           # requires the `node:sqlite` builtin; on Node 20 it dies with
