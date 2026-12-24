@@ -1044,6 +1044,12 @@ checks without waiting on a manual gate.
 
 ---
 
+## About
+
+Datarim is a project of the Laboratory of Autonomous Systems and Technologies (LAST), Arcanada: <https://arcanada.ai/en/>. Contact: mail@arcanada.ai.
+
+Status: Live, as shown on the [project page](https://arcanada.ai/en/ecosystem/datarim).
+
 ## License
 
 MIT — see [LICENSE](LICENSE)
