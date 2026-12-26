@@ -35,10 +35,10 @@ concurrency:
 jobs:
   scan:
     name: scan accepted-risk registers
-    runs-on: [self-hosted, linux, X64, public-ci-host]
+    runs-on: [self-hosted, linux, public-ci-host]
+    timeout-minutes: 15
     env:
       OPS_BOT_ENDPOINT: 'https://ops.example.invalid/events'
-      OPS_BOT_API_KEY: ${{ secrets.OPS_BOT_API_KEY }}
       TARGET_REPOS_INPUT: ${{ inputs.target_repos }}
       TARGET_REPOS_ORG: ${{ vars.SECURITY_POLICY_REPOS }}
     steps:
